@@ -99,6 +99,20 @@ async def fetch_channel(client: httpx.AsyncClient) -> dict:
     return response.json()
 
 
+async def fetch_guild_counts(guild_id: str, client: httpx.AsyncClient) -> dict:
+    """The server's approximate online and member counts.
+
+    ``with_counts`` is the figure an invite link shows. It needs no gateway
+    connection and no Presence intent, and it says how many, never who.
+    """
+    url = f"{config.DISCORD_API_BASE}/guilds/{guild_id}"
+    response = await _request(client, "GET", url, what="the server counts",
+                              params={"with_counts": "true"}, headers=_bot_headers())
+    body = response.json()
+    return {"online": body.get("approximate_presence_count"),
+            "members": body.get("approximate_member_count")}
+
+
 async def fetch_messages(after: datetime, before: datetime,
                          client: httpx.AsyncClient) -> list[dict]:
     """Every message with ``after <= sent < before``, oldest first."""

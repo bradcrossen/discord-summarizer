@@ -30,4 +30,5 @@
   <Config Name="Include Bots" Target="INCLUDE_BOTS" Default="0" Mode="" Description="Set 1 to include other bots' messages in the digest. The summarizer's own posts are always skipped." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
   <Config Name="Catch-up Hours" Target="CATCHUP_HOURS" Default="3" Mode="" Description="If the container was down at the scheduled time, still post when it comes back within this many hours." Type="Variable" Display="advanced" Required="false" Mask="false">3</Config>
   <Config Name="Claude Timeout" Target="SUMMARY_TIMEOUT" Default="300" Mode="" Description="Seconds to wait for Claude before retrying once and then posting a failure note." Type="Variable" Display="advanced" Required="false" Mask="false">300</Config>
+  <Config Name="Online Count Interval" Target="PRESENCE_INTERVAL_MINUTES" Default="10" Mode="" Description="Minutes between samples of the server's online count, saved to /config/presence.csv for graphing. Not part of the digest. 0 turns it off." Type="Variable" Display="advanced" Required="false" Mask="false">10</Config>
 </Container>

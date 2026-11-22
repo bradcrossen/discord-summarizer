@@ -16,7 +16,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from . import config, job, scheduler
+from . import config, job, presence, scheduler
 
 
 def main() -> int:
@@ -61,10 +61,16 @@ def main() -> int:
     # without this every stop waits out the 10s grace period and is then killed.
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
-        asyncio.run(scheduler.run_forever(job.run))
+        asyncio.run(run_scheduled())
     except KeyboardInterrupt:
         pass
     return 0
+
+
+async def run_scheduled() -> None:
+    # The online-count sampler rides along with the daily digest. Neither loop
+    # lets an exception out, so one cannot stop the other.
+    await asyncio.gather(scheduler.run_forever(job.run), presence.run_forever())
 
 
 def manual_window(now: datetime, hours: Optional[float],

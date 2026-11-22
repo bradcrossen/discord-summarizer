@@ -91,6 +91,13 @@ CATCHUP_HOURS = float(os.environ.get("CATCHUP_HOURS", "3"))
 MIN_MESSAGES = int(os.environ.get("MIN_MESSAGES", "5"))
 INCLUDE_BOTS = os.environ.get("INCLUDE_BOTS", "0") == "1"
 
+# -- Online count ------------------------------------------------------------
+
+# Every this many minutes the server's approximate online and member counts are
+# appended to PRESENCE_PATH. Collected only: nothing reads it into the digest.
+# Discord keeps no history of these counts, so a gap is lost for good. 0 stops it.
+PRESENCE_INTERVAL_MINUTES = float(os.environ.get("PRESENCE_INTERVAL_MINUTES", "10"))
+
 # -- Paths -------------------------------------------------------------------
 
 CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "/config"))
@@ -98,6 +105,7 @@ CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "/config"))
 # first-run files are written once rather than on every container start.
 CLAUDE_HOME = Path(os.environ.get("CLAUDE_HOME", str(CONFIG_DIR / "claude")))
 STATE_PATH = CONFIG_DIR / "state.json"
+PRESENCE_PATH = CONFIG_DIR / "presence.csv"
 
 GIT_SHA = os.environ.get("GIT_SHA", "unknown")
 

@@ -42,6 +42,12 @@ gets a one-line "quiet day" note instead.
   the same dates.) `/config/state.json` remembers the last digest posted, so a
   restart never double-posts, and a container that was down at 8PM catches up
   if it returns within `CATCHUP_HOURS`.
+- **The online count is sampled on the side.** Every
+  `PRESENCE_INTERVAL_MINUTES` the bot asks Discord for the server's approximate
+  online and member counts (the figures an invite link shows) and appends a row
+  to `/config/presence.csv`: UTC time, online, members. Nothing reads it into
+  the digest; it is there to graph later. Discord keeps no history of these
+  counts, so time the container is down is a gap. It is a count only, never who.
 
 The Claude mechanism is the one [dm-assistant](https://github.com/bradcrossen/dm-assistant)
 uses: shell out to `claude -p`, authenticated by `CLAUDE_CODE_OAUTH_TOKEN`.
@@ -164,6 +170,7 @@ be left empty.
 | `CATCHUP_HOURS` | `3` | how late a missed digest is still worth posting |
 | `MAX_TRANSCRIPT_CHARS` | `400000` | beyond this the day is digested in parts and merged |
 | `MAX_PAGES` | `200` | history pages of 100; bounds a day at 20k messages |
+| `PRESENCE_INTERVAL_MINUTES` | `10` | minutes between online-count samples in `/config/presence.csv`; `0` turns it off |
 
 ## Choosing a model
 
