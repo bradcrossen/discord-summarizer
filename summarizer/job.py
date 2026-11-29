@@ -1,4 +1,4 @@
-"""One digest run: fetch the window, summarize it, post it."""
+"""One run: for each channel, fetch the window and summarize it; then post."""
 
 from __future__ import annotations
 
@@ -16,47 +16,68 @@ log = logging.getLogger("summarizer.job")
 
 async def run(start: datetime, end: datetime, *, dry_run: bool = False,
               show_transcript: bool = False,
+              channel_ids: Optional[list[str]] = None,
               client: Optional[httpx.AsyncClient] = None) -> list[dict]:
-    """Returns the payloads it posted (or would have, on a dry run)."""
+    """Returns the payloads it posted (or would have, on a dry run).
+
+    Every digest is written before any is posted. Writing takes minutes, and a
+    container stopped between two posts would post the first one again when it
+    catches up.
+    """
     owned = client is None
     client = client or discord_api.new_client()
-    channel_name = ""
     try:
-        try:
-            channel = await discord_api.fetch_channel(client)
-            channel_name = channel.get("name") or ""
-            payloads = await _build(channel, start, end, client, show_transcript)
-        except Exception as exc:
-            log.exception("Could not build the digest")
-            payloads = [render.failure_payload(str(exc) or type(exc).__name__,
-                                               channel_name)]
-            if not dry_run:
-                await _post(payloads, client,
-                            config.ERROR_WEBHOOK_URL or config.DISCORD_WEBHOOK_URL)
-            else:
-                _print(payloads)
-            return payloads
-
+        results = [await _digest(channel_id, start, end, client, show_transcript)
+                   for channel_id in channel_ids or config.channel_ids()]
+        everything = [payload for payloads, _ in results for payload in payloads]
         if dry_run:
-            _print(payloads)
-        else:
-            await _post(payloads, client, config.DISCORD_WEBHOOK_URL)
-        return payloads
+            _print(everything)
+            return everything
+
+        # One channel's failed post must not cost the others theirs.
+        errors = []
+        for payloads, url in results:
+            try:
+                await _post(payloads, client, url)
+            except Exception as exc:
+                log.exception("Could not post a digest")
+                errors.append(exc)
+        if errors:
+            raise errors[0]
+        return everything
     finally:
         if owned:
             await client.aclose()
 
 
-async def _build(channel: dict, start: datetime, end: datetime,
+async def _digest(channel_id: str, start: datetime, end: datetime,
+                  client: httpx.AsyncClient,
+                  show_transcript: bool) -> tuple[list[dict], str]:
+    """One channel's payloads and the webhook they belong on. A failure becomes
+    a note about that channel, so the other channels still get their digest."""
+    where = f"<#{channel_id}>"
+    try:
+        channel = await discord_api.fetch_channel(channel_id, client)
+        if channel.get("name"):
+            where = f"#{channel['name']}"
+        payloads = await _build(channel_id, channel, start, end, client, show_transcript)
+        return payloads, config.DISCORD_WEBHOOK_URL
+    except Exception as exc:
+        log.exception("Could not build the digest for channel %s", channel_id)
+        note = render.failure_payload(str(exc) or type(exc).__name__, where)
+        return [note], config.ERROR_WEBHOOK_URL or config.DISCORD_WEBHOOK_URL
+
+
+async def _build(channel_id: str, channel: dict, start: datetime, end: datetime,
                  client: httpx.AsyncClient, show_transcript: bool) -> list[dict]:
     ctx = render.Context(
         guild_id=str(channel.get("guild_id") or "@me"),
-        channel_id=str(channel.get("id") or config.DISCORD_CHANNEL_ID),
+        channel_id=channel_id,
         channel_name=channel.get("name") or "channel",
         start=start.astimezone(scheduler.zone()),
         end=end.astimezone(scheduler.zone()),
     )
-    messages = await discord_api.fetch_messages(start, end, client)
+    messages = await discord_api.fetch_messages(channel_id, start, end, client)
     if discord_api.content_intent_looks_disabled(messages):
         raise RuntimeError(
             f"all {len(messages)} messages came back empty. The Message Content "

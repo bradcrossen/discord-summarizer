@@ -128,3 +128,96 @@ def test_disabled_message_content_intent_is_called_out(monkeypatch):
     discord = FakeDiscord([message(i, "Alice", "") for i in range(6)])
     go(discord)
     assert "Message Content intent" in discord.posts[0][1]["content"]
+
+
+class TwoChannels(FakeDiscord):
+    """#general is 555 and #quarantine is 666, each with its own messages."""
+
+    def __init__(self, general, quarantine, broken=(), bad_posts=()):
+        super().__init__([])
+        self.by_id = {"555": ("general", general), "666": ("quarantine", quarantine)}
+        self.broken = broken
+        self.bad_posts = list(bad_posts)
+
+    def __call__(self, request):
+        path = request.url.path
+        if "/webhooks/" in path:
+            if self.bad_posts and self.bad_posts.pop(0):
+                return httpx.Response(500, json={"message": "nope"})
+            return super().__call__(request)
+        channel_id = path.split("/channels/")[1].split("/")[0]
+        if channel_id in self.broken:
+            return httpx.Response(403, json={"message": "Missing Access"})
+        name, self.messages = self.by_id[channel_id]
+        if path.endswith("/messages"):
+            return super().__call__(request)
+        return httpx.Response(200, json={"id": channel_id, "guild_id": "111", "name": name})
+
+
+@pytest.fixture
+def two(monkeypatch):
+    monkeypatch.setattr(config, "DISCORD_CHANNEL_ID", "555, 666")
+    chat = [message(i, "Alice", f"line {i}") for i in range(8)]
+    other = [message(100 + i, "Bob", f"other {i}") for i in range(6)]
+
+    async def fake_summarize(header, script):
+        return {"tldr": header.splitlines()[0], "quotes": [],
+                "topics": [{"title": "T", "summary": "S", "participants": ["m1"],
+                            "start_ref": "m1", "key_messages": []}]}
+
+    monkeypatch.setattr(claude, "summarize", fake_summarize)
+    return chat, other
+
+
+def test_each_channel_gets_its_own_post_in_order(two):
+    discord = TwoChannels(*two)
+    go(discord)
+    first, second = [payload["embeds"][0] for _, payload in discord.posts]
+    assert {path for path, _ in discord.posts} == {"/api/webhooks/777/main-token"}
+    assert first["title"].startswith("#general")
+    assert second["title"].startswith("#quarantine")
+    assert f"/channels/111/555/{two[0][0]['id']}" in first["description"]
+    assert f"/channels/111/666/{two[1][0]['id']}" in second["description"]
+
+
+def test_a_broken_channel_is_named_and_the_other_still_posts(two):
+    discord = TwoChannels(*two, broken=("555",))
+    go(discord)
+    note, digest = [payload for _, payload in discord.posts]
+    assert "Daily summary for <#555> failed" in note["content"]
+    assert digest["embeds"][0]["title"].startswith("#quarantine")
+
+
+def test_a_failed_post_does_not_stop_the_next_one(two):
+    discord = TwoChannels(*two, bad_posts=(True,))
+    with pytest.raises(Exception, match="500"):
+        go(discord)
+    [(_, payload)] = discord.posts
+    assert payload["embeds"][0]["title"].startswith("#quarantine")
+
+
+def test_nothing_is_posted_until_every_digest_is_written(two, monkeypatch):
+    discord = TwoChannels(*two)
+
+    async def summarize(*_):
+        assert discord.posts == []
+        return {"tldr": "x", "quotes": [], "topics": []}
+
+    monkeypatch.setattr(claude, "summarize", summarize)
+    go(discord)
+    assert all("embeds" in payload for _, payload in discord.posts)
+    assert len(discord.posts) == 2
+
+
+def test_a_manual_run_can_pick_one_channel(two):
+    discord = TwoChannels(*two)
+    go(discord, channel_ids=["666"])
+    [(_, payload)] = discord.posts
+    assert payload["embeds"][0]["title"].startswith("#quarantine")
+
+
+@pytest.mark.parametrize("raw, ids", [
+    ("555", ["555"]), ("555, 666,", ["555", "666"]), ("555,555", ["555"]), (" , ", [])])
+def test_channel_ids(monkeypatch, raw, ids):
+    monkeypatch.setattr(config, "DISCORD_CHANNEL_ID", raw)
+    assert config.channel_ids() == ids

@@ -48,7 +48,7 @@ def test_fetch_pages_from_the_highest_id_and_trims_the_window():
         # Discord answers newest-first even when paging forward with `after`.
         return httpx.Response(200, json=list(reversed(newer)))
 
-    got = run(handler, lambda c: discord_api.fetch_messages(BASE, before, c))
+    got = run(handler, lambda c: discord_api.fetch_messages("555", BASE, before, c))
 
     assert [m["content"] for m in got] == [f"msg {i}" for i in range(230)]
     assert cursors[1] == int(everything[99]["id"])
@@ -71,7 +71,7 @@ def test_fetch_waits_out_a_rate_limit(monkeypatch):
         return httpx.Response(200, json=[message(1, "Alice", "hi")])
 
     got = run(handler, lambda c: discord_api.fetch_messages(
-        BASE, BASE + timedelta(hours=1), c))
+        "555", BASE, BASE + timedelta(hours=1), c))
     assert len(got) == 1 and naps == [0.5]
 
 
@@ -92,7 +92,7 @@ def test_forbidden_says_what_to_check():
         return httpx.Response(403, json={"message": "Missing Access"})
 
     with pytest.raises(discord_api.DiscordError, match="Read Message History"):
-        run(handler, discord_api.fetch_channel)
+        run(handler, lambda c: discord_api.fetch_channel("555", c))
 
 
 def test_post_webhook_waits_for_confirmation():

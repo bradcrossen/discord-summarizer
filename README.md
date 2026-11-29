@@ -1,8 +1,9 @@
 # discord-summarizer
 
-Posts a daily digest of one Discord channel. At 8PM Pacific it downloads the
+Posts a daily digest of one or more Discord channels. At 8PM Pacific it downloads the
 last day of messages, has Claude summarize them on a **Claude Max subscription**
-(no per-token bill), and posts the result to a channel through a webhook.
+(no per-token bill), and posts the result to a channel through a webhook. Each source channel gets its
+own post.
 
 The digest has a TL;DR, a topic-by-topic rundown where every topic title links
 to the message that started it, links to specific messages worth opening
@@ -68,6 +69,7 @@ A webhook can only post, so reading history needs a bot token.
    server. If the channel is private, also add the bot (or its role) to it.
 5. In Discord: **User Settings -> Advanced -> Developer Mode** on, then
    right-click the channel -> **Copy Channel ID**. This is `DISCORD_CHANNEL_ID`.
+   For several channels, separate the ids with commas.
 
 ### 2. Webhook (posts the digest)
 
@@ -125,6 +127,9 @@ same 8PM-to-8PM window. This works any time before the next scheduled run; add
 docker exec discord-summarizer python -m summarizer --redo
 ```
 
+With several channels that posts all of them again. Add `--channel <id>` to redo
+just one.
+
 Manual runs never touch the schedule's state, so they cannot suppress the real
 digest.
 
@@ -146,6 +151,7 @@ be left empty.
 | `--once` | digest the last 24 hours now and post it |
 | `--hours N` | digest the last N hours now |
 | `--redo` | digest the last scheduled window (8PM to 8PM) again now |
+| `--channel ID` | only this one of the configured channels (manual runs) |
 | `--dry-run` | print the webhook payload instead of posting |
 | `--show-transcript` | also print exactly what Claude is given |
 
@@ -154,7 +160,7 @@ be left empty.
 | Variable | Default | |
 |---|---|---|
 | `DISCORD_BOT_TOKEN` | required | reads history |
-| `DISCORD_CHANNEL_ID` | required | channel to summarize |
+| `DISCORD_CHANNEL_ID` | required | channel to summarize, or several ids separated by commas. Digests post in this order through the one webhook, and each costs its own Claude call. The bot must be able to read every one |
 | `DISCORD_WEBHOOK_URL` | required | where the digest goes |
 | `CLAUDE_CODE_OAUTH_TOKEN` | required | from `claude setup-token`. `ANTHROPIC_API_KEY` also works if you would rather pay per token |
 | `SUMMARY_TIME` | `20:00` | 24h wall-clock time of the digest |
@@ -201,5 +207,5 @@ summarizer.claude WARNING Attempt 2 on claude-opus-5-5 failed (...529 Overloaded
   inside threads, so they are not in the digest.
 - **Server nicknames.** Names are global display names; nicknames need a
   separate members lookup.
-- **Multiple channels.** One container summarizes one channel. Run a second
-  container for a second channel.
+- **A webhook per channel.** Every digest goes to the same webhook. Run a second
+  container to post one somewhere else.

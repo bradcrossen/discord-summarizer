@@ -51,7 +51,8 @@ async def sample(at: datetime, client: httpx.AsyncClient,
                  guild_id: Optional[str]) -> Optional[str]:
     """Take one reading and return the guild id, looked up once and reused."""
     if guild_id is None:
-        guild_id = (await discord_api.fetch_channel(client)).get("guild_id")
+        channel = await discord_api.fetch_channel(config.channel_ids()[0], client)
+        guild_id = channel.get("guild_id")
         if not guild_id:
             raise discord_api.DiscordError("the channel is not in a server")
     counts = await discord_api.fetch_guild_counts(guild_id, client)

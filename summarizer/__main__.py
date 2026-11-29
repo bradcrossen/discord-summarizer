@@ -2,6 +2,7 @@
 python -m summarizer --once     digest the last 24 hours now
 python -m summarizer --hours 6  digest the last 6 hours now
 python -m summarizer --redo     digest the last scheduled window again now
+        --channel ID            only this one of the configured channels
         --dry-run               print the webhook payload instead of posting it
         --show-transcript       also print what Claude is given
 """
@@ -25,11 +26,17 @@ def main() -> int:
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--hours", type=float)
     parser.add_argument("--redo", action="store_true")
+    parser.add_argument("--channel", metavar="ID")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--show-transcript", action="store_true")
     args = parser.parse_args()
     if args.redo and args.hours is not None:
         parser.error("--redo covers the last scheduled window; it takes no --hours")
+    if args.channel and not (args.once or args.redo or args.dry_run
+                             or args.hours is not None):
+        parser.error("--channel goes with --once, --hours, --redo or --dry-run")
+    if args.channel and args.channel not in config.channel_ids():
+        parser.error("--channel must be one of the ids in DISCORD_CHANNEL_ID")
 
     logging.basicConfig(level=logging.INFO, stream=sys.stderr,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -54,7 +61,8 @@ def main() -> int:
         # at 7PM cannot suppress the real digest at 8.
         start, end = manual_window(datetime.now(timezone.utc), args.hours, args.redo)
         asyncio.run(job.run(start, end, dry_run=args.dry_run,
-                            show_transcript=args.show_transcript))
+                            show_transcript=args.show_transcript,
+                            channel_ids=[args.channel] if args.channel else None))
         return 0
 
     # `docker stop` sends SIGTERM, which PID 1 ignores unless it has a handler:

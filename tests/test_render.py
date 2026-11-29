@@ -155,7 +155,7 @@ def test_failure_note_redacts_secrets(monkeypatch):
     monkeypatch.setattr(config, "DISCORD_WEBHOOK_URL", "https://discord.test/webhooks/1/tok")
     monkeypatch.setattr(config, "CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat-secret")
     note = render.failure_payload(
-        "boom at https://discord.test/webhooks/1/tok with sk-ant-oat-secret", "general")
+        "boom at https://discord.test/webhooks/1/tok with sk-ant-oat-secret", "#general")
     assert "tok" not in note["content"] and "sk-ant" not in note["content"]
     assert note["content"].startswith("⚠️ Daily summary for #general failed: boom")
     assert note["allowed_mentions"] == {"parse": []}

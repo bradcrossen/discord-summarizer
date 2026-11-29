@@ -91,9 +91,9 @@ async def _request(client: httpx.AsyncClient, method: str, url: str, *,
     raise DiscordError(f"Discord kept rate-limiting {what}")
 
 
-async def fetch_channel(client: httpx.AsyncClient) -> dict:
-    """The source channel, for its name and the guild id jump links need."""
-    url = f"{config.DISCORD_API_BASE}/channels/{config.DISCORD_CHANNEL_ID}"
+async def fetch_channel(channel_id: str, client: httpx.AsyncClient) -> dict:
+    """A source channel, for its name and the guild id jump links need."""
+    url = f"{config.DISCORD_API_BASE}/channels/{channel_id}"
     response = await _request(client, "GET", url, what="the channel lookup",
                               headers=_bot_headers())
     return response.json()
@@ -113,10 +113,10 @@ async def fetch_guild_counts(guild_id: str, client: httpx.AsyncClient) -> dict:
             "members": body.get("approximate_member_count")}
 
 
-async def fetch_messages(after: datetime, before: datetime,
+async def fetch_messages(channel_id: str, after: datetime, before: datetime,
                          client: httpx.AsyncClient) -> list[dict]:
     """Every message with ``after <= sent < before``, oldest first."""
-    url = f"{config.DISCORD_API_BASE}/channels/{config.DISCORD_CHANNEL_ID}/messages"
+    url = f"{config.DISCORD_API_BASE}/channels/{channel_id}/messages"
     end = snowflake_for(before)
     # `after` is exclusive, so step back one to keep a message sent on the very
     # millisecond the window opens.

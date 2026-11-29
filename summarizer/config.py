@@ -38,6 +38,8 @@ _load_dotenv(Path.cwd() / ".env")
 # Channel + Read Message History on the source channel, and the privileged
 # Message Content intent switched on in the developer portal.
 DISCORD_BOT_TOKEN = os.environ.get("DISCORD_BOT_TOKEN", "")
+# One id, or several separated by commas: each channel gets its own digest, all
+# of them through the one webhook, in this order.
 DISCORD_CHANNEL_ID = os.environ.get("DISCORD_CHANNEL_ID", "")
 # Where the digest is posted. May be a webhook on the source channel itself:
 # the bot's own posts are filtered out by webhook id.
@@ -110,11 +112,17 @@ PRESENCE_PATH = CONFIG_DIR / "presence.csv"
 GIT_SHA = os.environ.get("GIT_SHA", "unknown")
 
 
+def channel_ids() -> list[str]:
+    """The source channels, in order and once each."""
+    ids = [part.strip() for part in DISCORD_CHANNEL_ID.split(",")]
+    return list(dict.fromkeys(i for i in ids if i))
+
+
 def missing(dry_run: bool = False) -> list[str]:
     """Names of required settings that are unset, for one clear startup error."""
     required = {
         "DISCORD_BOT_TOKEN": DISCORD_BOT_TOKEN,
-        "DISCORD_CHANNEL_ID": DISCORD_CHANNEL_ID,
+        "DISCORD_CHANNEL_ID": ",".join(channel_ids()),
     }
     if not dry_run:
         required["DISCORD_WEBHOOK_URL"] = DISCORD_WEBHOOK_URL

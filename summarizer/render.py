@@ -202,8 +202,7 @@ def redact(text: str) -> str:
     return text
 
 
-def failure_payload(reason: str, channel_name: str) -> dict:
-    where = f"#{channel_name}" if channel_name else "the channel"
+def failure_payload(reason: str, where: str) -> dict:
     return {
         "content": f"⚠️ Daily summary for {where} failed: {_flat(redact(reason), 400)}",
         "allowed_mentions": NO_MENTIONS,
