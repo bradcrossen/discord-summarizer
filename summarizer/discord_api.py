@@ -1,7 +1,7 @@
 """Discord over plain REST: read a channel's history, post to a webhook.
 
-No gateway connection and no discord.py. History is fetched at run time, which
-is all a daily digest needs; the cost is that a message deleted before the run
+No gateway connection and no discord.py here (only ``lookup`` needs those).
+History is fetched at run time, which is all a daily digest needs; the cost is that a message deleted before the run
 is never seen.
 """
 

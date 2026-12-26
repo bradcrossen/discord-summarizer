@@ -1,4 +1,6 @@
 httpx
+# Only for the account lookups: Discord delivers commands over its gateway.
+discord.py>=2.7,<3
 # zoneinfo's data. The image has the OS tzdata too, but a Windows dev box has
 # neither, and ZoneInfo("America/Los_Angeles") raises there without this.
 tzdata

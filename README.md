@@ -20,9 +20,9 @@ gets a one-line "quiet day" note instead.
 ```
 
 - **Messages are downloaded at run time**, not collected live. Discord's REST
-  API pages back through history on demand, so there is no gateway connection,
-  no always-on listener and no database. The trade-off: a message deleted before
-  8PM is never seen, and an edited one appears as edited.
+  API pages back through history on demand, so the digest needs no gateway
+  connection, no always-on listener and no database. The trade-off: a message
+  deleted before 8PM is never seen, and an edited one appears as edited.
 - **Claude only ever answers in message refs** (`m12`), never URLs. The code
   turns refs into jump links and pulls quote text from the real message, so a
   link cannot be invented and a quote cannot be put in someone's mouth. An
@@ -52,6 +52,27 @@ gets a one-line "quiet day" note instead.
 
 The Claude mechanism is the one [dm-assistant](https://github.com/bradcrossen/dm-assistant)
 uses: shell out to `claude -p`, authenticated by `CLAUDE_CODE_OAUTH_TOKEN`.
+
+## Account lookups
+
+Optional, for the server's administrators. These commands answer who someone is
+between Discord and Kick, visible only to the person who asked:
+
+- Right-click a member -> **Apps** -> **Kick account**. On a phone, `/discord-lookup
+  <member>` does the same.
+- `/kick-lookup <name>` goes the other way. It also takes a Discord name, for people who
+  left and can't be right-clicked.
+
+They are on when `/config/kick_accounts.json` exists at startup, and off
+otherwise. The format is at the top of `summarizer/accounts.py`. That file is
+about real people, so it is copied onto the volume by hand and never committed.
+Copy a newer one over it and the next lookup uses it, no restart needed.
+
+Only administrators see the commands. Let other roles in under **Server Settings
+-> Integrations**. This is the one part of the bot that holds a gateway
+connection. No messages or member lists come through it, and the bot stays
+invisible. If the commands are ever refused, add the bot again with the
+`applications.commands` scope as well as `bot`.
 
 ## Setup
 

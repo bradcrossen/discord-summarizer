@@ -76,9 +76,14 @@ def main() -> int:
 
 
 async def run_scheduled() -> None:
-    # The online-count sampler rides along with the daily digest. Neither loop
-    # lets an exception out, so one cannot stop the other.
-    await asyncio.gather(scheduler.run_forever(job.run), presence.run_forever())
+    # Here rather than at the top: only the schedule needs discord.py, so a manual
+    # digest on a dev box runs without it.
+    from . import lookup
+
+    # The online-count sampler and the account lookups ride along with the daily
+    # digest. None of them lets an exception out, so one cannot stop another.
+    await asyncio.gather(scheduler.run_forever(job.run), presence.run_forever(),
+                         lookup.run_forever())
 
 
 def manual_window(now: datetime, hours: Optional[float],

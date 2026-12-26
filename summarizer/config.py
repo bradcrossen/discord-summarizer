@@ -108,6 +108,9 @@ CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", "/config"))
 CLAUDE_HOME = Path(os.environ.get("CLAUDE_HOME", str(CONFIG_DIR / "claude")))
 STATE_PATH = CONFIG_DIR / "state.json"
 PRESENCE_PATH = CONFIG_DIR / "presence.csv"
+# Who is who on Kick, for the admin lookups. Private, so it is copied onto the volume
+# by hand and never committed. No file, no lookups.
+ACCOUNTS_PATH = CONFIG_DIR / "kick_accounts.json"
 
 GIT_SHA = os.environ.get("GIT_SHA", "unknown")
 
